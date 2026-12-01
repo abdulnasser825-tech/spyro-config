@@ -1,5 +1,10 @@
 {
-  "host": "http://1969y.top:80",
-  "backups": [],
-  "seq": 3
+  "hosts": [
+    "http://1969y.top:80",
+    "",
+    "",
+    "http://abdu1.store:80",
+    "http://ab2rc.site:80"
+  ],
+  "seq": 4
 }
