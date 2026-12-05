@@ -1,12 +1,13 @@
 {
   "hosts": [
     "http://1969y.top:80",
-    "",
+    "http://test.example:80",
     "",
     "http://abdu1.store:80",
     "http://ab2rc.site:80"
   ],
-  "seq": 4,
+  "seq": 5,
+  "sig": "3046022100814d6629a18814102936c23849ad5bafb13928be480eb6b06ccf26b8f3fca1dd0221008e7dadb99235f241e4e19f4febe4878d9e96a44e5b47565e09f517a9b79be01a",
   "support": "",
   "ssig": "304502204fc8d2c17534b8d7cc0ad49096786a0f37ae20837f14e8ceec0310a90cea90b5022100b028b59dd2c3ef84bcf467a5c42ffac72bcc4ef83d576d1323b5915e275040a0",
   "supportOpts": [
