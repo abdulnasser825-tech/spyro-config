@@ -7,12 +7,12 @@
     "http://ab2rc.site:80"
   ],
   "seq": 4,
-  "support": "966545956600",
-  "ssig": "3044022049f037642cac1a3a1dd0f20d8360143e678f767d27cba8be0f4d30e264433532022032a3c80577899c993be7dbe7be52ad9d5ff76dd84dd99dbcd64a049a672b90b5",
+  "support": "",
+  "ssig": "304502204fc8d2c17534b8d7cc0ad49096786a0f37ae20837f14e8ceec0310a90cea90b5022100b028b59dd2c3ef84bcf467a5c42ffac72bcc4ef83d576d1323b5915e275040a0",
   "supportOpts": [
     "966545956600",
     "",
     ""
   ],
-  "supportSel": 1
+  "supportSel": 0
 }
