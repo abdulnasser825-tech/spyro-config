@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 UA = "SpyroBadges/1.0"
 PRIORITY = ["trending", "most_watched", "top_rated", "popular"]
-MAX_ITEMS = 800
+MAX_ITEMS = 1200  # حد التطبيق للملف 256KB؛ 1200 عنصر ≈ 150KB
 TOP_N = 50  # أعلى كم عنصر من كل قائمة يأخذ شارة
 
 
@@ -40,9 +40,9 @@ def entry(titles, year, kind, badge):
 
 
 # ---------- محللات نقية (تُختبر على عينات) ----------
-def parse_trakt(rows, key, kind, badge):
+def parse_trakt(rows, key, kind, badge, n=None):
     out = []
-    for r in rows[:TOP_N]:
+    for r in rows[: (n or TOP_N)]:
         o = (r.get(key) if key else r) or {}
         e = entry([o.get("title")], o.get("year"), kind, badge)
         if e:
@@ -73,21 +73,27 @@ def parse_jikan(data, badge):
 def trakt(cid):
     h = {"trakt-api-version": "2", "trakt-api-key": cid, "Content-Type": "application/json"}
     base = "https://api.trakt.tv"
+    # (المسار، مفتاح الصف، النوع، الشارة، عدد العناصر في الصفحة، عدد الصفحات)
+    # المسلسلات أعمق من الأفلام لأن قوائم IPTV فيها مسلسلات أكثر بكثير.
     lists = [
-        ("shows/trending", "show", "s", "trending"),
-        ("shows/watched/weekly", "show", "s", "most_watched"),
-        ("movies/trending", "movie", "m", "trending"),
-        ("movies/watched/weekly", "movie", "m", "most_watched"),
-        ("shows/popular", "", "s", "popular"),
-        ("movies/popular", "", "m", "popular"),
+        ("shows/trending", "show", "s", "trending", 100, 1),
+        ("shows/watched/weekly", "show", "s", "most_watched", 100, 1),
+        ("shows/watched/monthly", "show", "s", "most_watched", 100, 1),
+        ("movies/trending", "movie", "m", "trending", TOP_N, 1),
+        ("movies/watched/weekly", "movie", "m", "most_watched", TOP_N, 1),
+        ("shows/popular", "", "s", "popular", 100, 3),
+        ("movies/popular", "", "m", "popular", TOP_N, 1),
     ]
     out = []
-    for path, key, kind, badge in lists:
-        try:
-            out += parse_trakt(http(f"{base}/{path}?limit={TOP_N}", h), key, kind, badge)
-        except Exception as ex:
-            print(f"trakt {path}: {ex}", file=sys.stderr)
-        time.sleep(0.5)
+    for path, key, kind, badge, limit, pages in lists:
+        for page in range(1, pages + 1):
+            try:
+                rows = http(f"{base}/{path}?limit={limit}&page={page}", h)
+                out += parse_trakt(rows, key, kind, badge, n=limit)
+            except Exception as ex:
+                print(f"trakt {path} p{page}: {ex}", file=sys.stderr)
+                break
+            time.sleep(0.5)
     return out
 
 
@@ -109,7 +115,7 @@ def jikan():
 
 
 COUNTRIES = ["tr", "kr"]  # أضف دولة هنا (رمز ISO بحرفين) فتُجلب قوائمها تلقائيًا
-COUNTRY_N = 30
+COUNTRY_N = 60
 
 
 def parse_tvmaze_schedule(rows, badge="trending"):
