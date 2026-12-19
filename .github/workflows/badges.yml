@@ -1,0 +1,27 @@
+name: Update badges
+on:
+  schedule:
+    - cron: "0 3 * * *"   # يوميًا 03:00 UTC (06:00 بتوقيت الخبر)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test generator
+        run: cd tools && python3 test_build_badges.py
+      - name: Build badges.json
+        env:
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+        run: python3 tools/build_badges.py badges.json
+      - name: Commit if changed
+        run: |
+          git config user.name "badges-bot"
+          git config user.email "badges-bot@users.noreply.github.com"
+          git add badges.json
+          git diff --cached --quiet || (git commit -m "Update badges" && git push)
