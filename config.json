@@ -15,5 +15,13 @@
     "",
     ""
   ],
-  "supportSel": 0
+  "supportSel": 0,
+  "update": {
+    "versionCode": 133,
+    "versionName": "1.0.133",
+    "url": "https://github.com/abdulnasser825-tech/spyro-pro-download/releases/download/latest/SpyroPro.apk",
+    "sha256": "011925573390c87266b82c5e6a8573630cf5fc6f0a32398d35b5214ecb3e1247",
+    "notes": "• تشغيل أفضل للأفلام والبث المباشر\n• تحسينات على الواجهة والخط العربي\n• إصلاحات عامة لتجربة أكثر سلاسة\nننصح بالتحديث الآن"
+  },
+  "usig": "304502206899ab2bd7726fac4a1dabe7f9525275f0747190fde4b6c953a17f62e8dcae00022100d6b9e0c0ed8ccf9577da3cb2844f488ae4086487e2d40f40158385647f05c7b0"
 }
