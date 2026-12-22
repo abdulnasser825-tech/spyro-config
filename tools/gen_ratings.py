@@ -14,7 +14,7 @@
 عمل لم يظهر اليوم في القوائم يُحدَّث بطلب تفاصيل بحد REFRESH_BUDGET (300) في التشغيل، الأقدم فحصًا أولًا.
 فشل الجلب (شبكة، 404) لا يحذف شيئًا ولا يغيّر التقييم.
 
-متغيرات اختيارية: PAGES (150)، MIN_VOTES (30)، MIN_FRESH (500)، MAX_BYTES (1_800_000)، REFRESH_BUDGET،
+متغيرات اختيارية: PAGES (150)، MIN_VOTES (30)، MIN_FRESH (500)، MAX_BYTES (1_650_000)، REFRESH_BUDGET،
 TMDB_BASE وTODAY (YYYY-MM-DD) وDELAY للاختبار.
 """
 import datetime
@@ -31,12 +31,37 @@ KEY = os.environ.get("TMDB_KEY", "").strip()
 PAGES = max(1, min(500, int(os.environ.get("PAGES", "150"))))
 MIN_VOTES = int(os.environ.get("MIN_VOTES", "30"))
 MIN_FRESH = int(os.environ.get("MIN_FRESH", "500"))  # أقل من هذا من قوائم اليوم = خلل في الجلب: لا نكتب شيئًا
-MAX_BYTES = int(os.environ.get("MAX_BYTES", "1800000"))  # حد التطبيق 2 MB (RatingsDefaults.LIMIT)
+MAX_BYTES = int(os.environ.get("MAX_BYTES", "1650000"))  # حد التطبيق 2 MB (RatingsDefaults.LIMIT)
 REFRESH_BUDGET = int(os.environ.get("REFRESH_BUDGET", "300"))
 REFRESH_NEW_DAYS = int(os.environ.get("REFRESH_NEW_DAYS", "7"))
 REFRESH_OLD_DAYS = int(os.environ.get("REFRESH_OLD_DAYS", "90"))
 DELAY = float(os.environ.get("DELAY", "0.12"))  # ~8 طلبات/ث، أقل بكثير من سقف TMDB الناعم (~40/ث)
-MAX_TITLES = 4  # التطبيق يقرأ حتى 6
+MAX_TITLES = 6  # التطبيق يقرأ حتى 6
+KEEP = ("e", "a", "nd", "ns", "ne")  # تضيفها سكربتات الحالة والعمر: لا تُمسح إن فشلت خطوتها
+TR_PAGES = 30
+TR_MIN_VOTES = 3  # المسلسلات التركية قليلة الأصوات على TMDB
+# مرورات إضافية بلغة العمل الأصلية: الدراما الكورية والأنمي قليلة الأصوات نسبيًا فتسقط تحت MIN_VOTES في المرور العام.
+# (نوع k، اللغة الأصلية، الصفحات، حد الأصوات، تصنيف TMDB أو "" ) والتصنيف 16 = Animation (مع ja فيُستبعد الكرتون الغربي).
+EXTRA_PASSES = (
+    ("s", "tr", TR_PAGES, TR_MIN_VOTES, ""),
+    ("s", "ko", 30, 3, ""),    # دراما كورية
+    ("m", "ko", 10, 10, ""),   # أفلام كورية
+    ("s", "ja", 40, 5, "16"),  # أنمي (مسلسلات)
+    ("m", "ja", 15, 10, "16"),  # أنمي (أفلام)
+)
+
+
+def norm(s):
+    return " ".join(s.replace(":", " ").split()).casefold()
+
+
+def load_aliases():
+    """أسماء قائمتك العربية لكل اسم أصلي (tools/aliases.json)."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "aliases.json"), encoding="utf-8") as f:
+            return {norm(k): v for k, v in json.load(f).items() if isinstance(v, list)}
+    except (OSError, ValueError):
+        return {}
 
 TODAY = datetime.date.fromisoformat(os.environ["TODAY"]) if os.environ.get("TODAY") else datetime.date.today()
 EPOCH = datetime.date(2020, 1, 1)
@@ -51,10 +76,15 @@ OK, GONE, ERR = "ok", "gone", "err"
 
 def get(path, params):
     """(حالة، بيانات). GONE = العنصر/الصفحة غير موجود (404/422)؛ ERR = تعذّر الجلب بعد المحاولات."""
-    url = f"{BASE}{path}?{urllib.parse.urlencode(dict(params, api_key=KEY))}"
+    headers = {"Accept": "application/json"}
+    if KEY.startswith("eyJ"):  # رمز v4: ترويسة لا رابط (كسكربتي الحالة والعمر)
+        headers["Authorization"] = "Bearer " + KEY
+    else:
+        params = dict(params, api_key=KEY)
+    req = urllib.request.Request(f"{BASE}{path}?{urllib.parse.urlencode(params)}", headers=headers)
     for attempt in range(5):
         try:
-            with urllib.request.urlopen(url, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=30) as r:
                 return OK, json.load(r)
         except urllib.error.HTTPError as e:
             if e.code == 429:
@@ -98,7 +128,8 @@ def load_existing(path):
             if not isinstance(r, int) or not 1 <= r <= 100:
                 continue
             out.append({"t": [str(x) for x in e["t"]][:MAX_TITLES], "y": int(e.get("y") or 0), "k": e["k"],
-                        "r": r, "i": int(e.get("i") or 0), "u": int(e.get("u") or 0)})
+                        "r": r, "i": int(e.get("i") or 0), "u": int(e.get("u") or 0),
+                        **{k: e[k] for k in KEEP if k in e}})
         return out
     except (OSError, ValueError, AttributeError, TypeError):
         return []
@@ -127,6 +158,7 @@ def main(out):
     if not KEY:
         sys.exit("TMDB_KEY غير مضبوط")
     old = load_existing(out)
+    before = sig(old)
     items = {}    # (k, id) -> عنصر
     legacy = {}   # (k, عنوان صغير) -> عنصر بلا معرّف (ملف قديم الصيغة)، يُتبنّى عند ظهوره في القوائم
     legacy_all = []
@@ -194,6 +226,42 @@ def main(out):
                     touch(k, o, tkey, okey, dkey)
             print(f"{lang}/{k}: {len(seen)} عملًا ظهر اليوم", file=sys.stderr)
 
+    for lang in LANGS:  # مرورات إضافية: التركي والكوري والأنمي (EXTRA_PASSES)
+        for k, orig_lang, pages, min_votes, genre in EXTRA_PASSES:
+            path = KINDS[k][0]
+            for page in range(1, pages + 1):
+                params = {
+                    "sort_by": "popularity.desc", "vote_count.gte": min_votes, "with_original_language": orig_lang,
+                    "include_adult": "false", "language": lang, "page": page,
+                }
+                if genre:
+                    params["with_genres"] = genre
+                st, data = get(f"/discover/{path}", params)
+                time.sleep(DELAY)
+                results = (data or {}).get("results") or []
+                if not results:
+                    break
+                for o in results:
+                    touch(k, o, *KINDS[k][1:])
+            print(f"{lang}/{k}/{orig_lang}: {len(seen)} عملًا ظهر اليوم", file=sys.stderr)
+
+    if not seen:  # لا شيء من القوائم = انقطاع: نتوقف قبل طلب أسماء aliases واحدًا واحدًا بمحاولاتها
+        sys.exit("لم يصل أي عمل من قوائم TMDB: لا نكتب شيئًا ويبقى الملف السابق")
+
+    # أسماء aliases.json التي لم تظهر في القوائم: تُطلب من TMDB بالاسم (تطابق تام فقط)
+    have = {norm(t) for it in items.values() for t in it["t"]}
+    for name in load_aliases():
+        if name in have:
+            continue
+        for k, (path, tkey, okey, dkey) in KINDS.items():  # مسلسل ثم فيلم (الأنمي والكوري فيهما أفلام أيضًا)
+            st, data = get(f"/search/{path}", {"query": name, "include_adult": "false", "language": "en-US"})
+            time.sleep(DELAY)
+            hit = next((o for o in (data or {}).get("results") or []
+                        if name in (norm(o.get(tkey) or ""), norm(o.get(okey) or ""))), None)
+            if hit:
+                touch(k, hit, tkey, okey, dkey)
+                break
+
     if len(seen) < MIN_FRESH:
         sys.exit(f"ظهر اليوم {len(seen)} عملًا فقط (الحد {MIN_FRESH}): خلل في الجلب، لا نكتب شيئًا ويبقى الملف السابق")
 
@@ -220,12 +288,19 @@ def main(out):
     rest.sort(key=lambda x: -x["u"])  # الأحدث فحصًا أولًا (الترتيب مستقر)
     final = [items[key] for key in seen] + rest + legacy_all
 
+    aliases = load_aliases()
+    for it in final:
+        extra = [a for t in it["t"] for a in aliases.get(norm(t), []) if a not in it["t"]]
+        if extra:
+            extra = list(dict.fromkeys(extra))[:MAX_TITLES - 1]
+            it["t"] = it["t"][:MAX_TITLES - len(extra)] + extra
+
     body = dump(final)
     while len(body.encode("utf-8")) > MAX_BYTES and len(final) > MIN_FRESH:  # من الذيل: الأقدم فحصًا وغير الظاهر اليوم
         final = final[: max(MIN_FRESH, int(len(final) * 0.97))]
         body = dump(final)
 
-    if old and sig(old) == sig(final):
+    if old and before == sig(final):
         print("لا تغيير في الأعمال أو التقييمات: يبقى الملف كما هو", file=sys.stderr)
         return
     tmp = out + ".tmp"

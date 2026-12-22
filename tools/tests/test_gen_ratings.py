@@ -97,4 +97,22 @@ r = run("2027-04-05", MAX_BYTES=20_000, MIN_FRESH=100); o = load()
 size = os.path.getsize(out)
 check(size <= 20_000 and len(o["items"]) < full + 120, f"trimmed to size ({size} B, {len(o['items'])} items)")
 check(all(byid(o, k, i) for k, i in (("m", 5000), ("m", 5059), ("s", 6000), ("s", 6059))) or len(o["items"]) < 120, "fresh works survive the trim")
+# --- 8) مرورات الكوري والأنمي: أعمال قليلة الأصوات تسقط في المرور العام لكنها تُجلب بلغتها الأصلية
+def mkx(i0, n, year, lang, genres, vc, prefix):
+    return [{"id": i0 + j, "title": f"{prefix} {i0+j}", "orig": f"{prefix} orig {i0+j}", "date": f"{year}-05-01", "va": 8.0, "vc": vc, "lang": lang, "genres": genres} for j in range(n)]
+F.STATE["movies"] = mk(1, 60, 2010) + mkx(8000, 12, 2022, "ja", [16], 12, "AnimeMovie") + mkx(8100, 4, 2022, "en", [16], 12, "Pixar")
+F.STATE["tv"] = (mk(1000, 50, 2015, 8.1, "Show") + mkx(9000, 6, 2023, "ko", [18], 4, "KDrama")
+                 + mkx(9100, 6, 2023, "ja", [16, 10759], 8, "Anime") + mkx(9200, 3, 2023, "en", [16], 8, "Cartoon"))
+for x in F.STATE["movies"] + F.STATE["tv"]:
+    x.setdefault("lang", "en"); x.setdefault("genres", [])
+F.STATE["gone"] = []; F.STATE["fail_detail"] = []
+json.dump({"v": 1, "generated": "2026-01-01", "items": []}, open(out, "w", encoding="utf-8"))
+r = run("2027-05-01", MIN_VOTES=30); check(r.returncode == 0, "extra passes run succeeds")
+o = load()
+check(all(byid(o, "s", 9000 + j) for j in range(6)), "Korean series (4 votes) fetched via language pass")
+check(all(byid(o, "s", 9100 + j) for j in range(6)), "anime series (8 votes) fetched via ja + Animation pass")
+check(all(byid(o, "m", 8000 + j) for j in range(12)), "anime movies fetched via ja + Animation pass")
+check(not any(byid(o, "s", 9200 + j) for j in range(3)) and not any(byid(o, "m", 8100 + j) for j in range(4)),
+      "Western animation (en) is not pulled in by the anime pass")
+
 print(f"\nALL {ok} CHECKS PASSED")

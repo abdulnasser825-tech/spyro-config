@@ -1,5 +1,5 @@
 {
-  "_help": "المفتاح: الاسم كما يظهر في Trakt/TVmaze (لاتيني). القيمة: الأسماء العربية كما تكتبها قائمتك. أضف حسب ما تجده في سيرفرك. الأمثلة للتوضيح فقط: عدّلها لتطابق كتابة سيرفرك.",
+  "_help": "المفتاح: الاسم كما يظهر في Trakt/TVmaze (لاتيني). القيمة: الأسماء العربية كما تكتبها قائمتك. أضف حسب ما تجده في سيرفرك. الأمثلة للتوضيح فقط: عدّلها لتطابق كتابة سيرفرك. | الأنمي والكوري: المفتاح اسم TMDB والقيمة كتابات الروماجي/البديلة كما تظهر في سيرفرك الإنجليزي. تحقق من كتابات سيرفرك الفعلية (أمثلة للتوضيح).",
   "Kuruluş: Osman": [
     "قيامة عثمان",
     "المؤسس عثمان",
@@ -24,5 +24,99 @@
   ],
   "Goblin": [
     "غوبلن"
+  ],
+  "Kızılcık Şerbeti": [
+    "شراب التوت"
+  ],
+  "Menekşe": [
+    "بنفسجي"
+  ],
+  "Arafta": [
+    "الأعراف"
+  ],
+  "Güller ve Günahlar": [
+    "ورود و ذنوب"
+  ],
+  "Gönül Dağı": [
+    "جبل جونول"
+  ],
+  "Beklenen Mehdi": [
+    "المهدي المنتظر"
+  ],
+  "Ömür Usta": [
+    "المعلمة أومور"
+  ],
+  "Daha 17": [
+    "في السابعة عشر",
+    "في السابعة عشرة"
+  ],
+  "Kod Adı: Kırlangıç": [
+    "إسم الرمز كرلانج",
+    "طائرات السنونو"
+  ],
+  "Attack on Titan": [
+    "Shingeki no Kyojin"
+  ],
+  "Demon Slayer: Kimetsu no Yaiba": [
+    "Kimetsu no Yaiba",
+    "Demon Slayer"
+  ],
+  "My Hero Academia": [
+    "Boku no Hero Academia"
+  ],
+  "Fullmetal Alchemist: Brotherhood": [
+    "Fullmetal Alchemist Brotherhood",
+    "Hagane no Renkinjutsushi"
+  ],
+  "Naruto Shippuden": [
+    "Naruto Shippuuden"
+  ],
+  "Spy x Family": [
+    "SPY×FAMILY",
+    "Spy Family"
+  ],
+  "The Seven Deadly Sins": [
+    "Nanatsu no Taizai"
+  ],
+  "Haikyu!!": [
+    "Haikyuu",
+    "Haikyuu!!"
+  ],
+  "Fire Force": [
+    "Enen no Shouboutai"
+  ],
+  "Frieren: Beyond Journey's End": [
+    "Sousou no Frieren",
+    "Frieren"
+  ],
+  "That Time I Got Reincarnated as a Slime": [
+    "Tensei shitara Slime Datta Ken"
+  ],
+  "Re:ZERO -Starting Life in Another World-": [
+    "Re:Zero kara Hajimeru Isekai Seikatsu",
+    "Re Zero"
+  ],
+  "Bleach: Thousand-Year Blood War": [
+    "Bleach Sennen Kessen-hen",
+    "Bleach TYBW"
+  ],
+  "Your Name.": [
+    "Kimi no Na wa",
+    "Kimi no Na wa."
+  ],
+  "Spirited Away": [
+    "Sen to Chihiro no Kamikakushi"
+  ],
+  "Weathering with You": [
+    "Tenki no Ko"
+  ],
+  "Suzume": [
+    "Suzume no Tojimari"
+  ],
+  "All of Us Are Dead": [
+    "Jigeum Uri Hakgyoneun"
+  ],
+  "Hometown Cha-Cha-Cha": [
+    "Hometown Cha Cha Cha"
   ]
 }

@@ -21,6 +21,10 @@ class H(BaseHTTPRequestHandler):
             if page > 500: return self._send(422)
             mv = int(q.get("vote_count.gte", 0))
             lst = [x for x in data if x["vc"] >= mv]
+            if q.get("with_original_language"):
+                lst = [x for x in lst if x.get("lang") == q["with_original_language"]]
+            if q.get("with_genres"):
+                lst = [x for x in lst if int(q["with_genres"]) in x.get("genres", [])]
             chunk = lst[(page - 1) * 20: page * 20]
             ar = q.get("language") == "ar"
             tk, ok, dk = ("title", "original_title", "release_date") if kind == "movie" else ("name", "original_name", "first_air_date")
