@@ -27,6 +27,7 @@ RECHECK_DAYS = 30
 ONGOING_RECHECK_DAYS = 1  # موعد الحلقة القادمة يتغير أسبوعيًا
 CODES = {"ended": 1, "ongoing": 2}
 MAX_CALLS = 3000
+MIN_CALLS_TO_FAIL = 5  # فشل كل الطلبات (بهذا العدد فأكثر) = خلل في المفتاح أو الشبكة لا عطل عابر
 DELAY_S = 0.05
 
 
@@ -143,7 +144,7 @@ def main(argv):
     if len(argv) < 3:
         print(__doc__)
         return 2
-    key = os.environ.get("TMDB_API_KEY", "")
+    key = os.environ.get("TMDB_API_KEY", "").strip()  # سطر/مسافة زائدة في السر تُفسد ترويسة v4
     if not key:
         print("TMDB_API_KEY غير مضبوط", file=sys.stderr)
         return 2
@@ -160,13 +161,23 @@ def main(argv):
     if series_ids == 0:
         print('لا مسلسل بمعرّف TMDB صالح في "%s" (الحقل "%s"): راجع مولّد ratings.json' % (feed_path, ID_FIELD), file=sys.stderr)
         return 1
-    ended, calls = update(feed, cache, lambda i: fetch_status(i, key), delay=DELAY_S)
+    ok = []  # طلبات نجحت فعلًا (الفاشل يرفع استثناءً فلا يصل إلى append)
+
+    def get_status(i):
+        result = fetch_status(i, key)
+        ok.append(i)
+        return result
+
+    ended, calls = update(feed, cache, get_status, delay=DELAY_S)
     print("بحالة معروفة: %d | طلبات: %d | الكاش: %d" % (ended, calls, len(cache)))
     if fit(feed):
         print("تحذير: الملف تجاوز الحد فحُذفت مواعيد الحلقات القادمة", file=sys.stderr)
     if not dry:
         write_atomic(cache_path, cache)  # الكاش أولًا: لو انقطع التشغيل بعده لا تضيع الطلبات المدفوعة
         write_atomic(feed_path, feed)
+    if calls >= MIN_CALLS_TO_FAIL and len(ok) == 0:
+        print("خطأ: فشلت كل طلبات TMDB (%d): تحقق من TMDB_API_KEY والشبكة" % calls, file=sys.stderr)
+        return 1
     return 0
 
 

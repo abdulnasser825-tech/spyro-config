@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4   # يجلب ratings.json الحالي: المولّد يدمج فيه ولا يبدأ من الصفر
       - uses: actions/setup-python@v5
@@ -25,13 +25,42 @@ jobs:
         env:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
         run: python3 tools/gen_ratings.py ratings.json
+      - name: Save popular
+        if: ${{ !cancelled() }}
+        run: sh tools/save.sh "ratings - popular"
+
+      - name: Scan my server
+        continue-on-error: true   # تعطّل السيرفر أو حجبه لا يوقف بقية الملف
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          XTREAM_URL: ${{ secrets.XTREAM_URL }}
+          XTREAM_USER: ${{ secrets.XTREAM_USER }}
+          XTREAM_PASS: ${{ secrets.XTREAM_PASS }}
+          CATEGORIES: ${{ vars.CATEGORIES }}
+        run: python3 tools/scan_server.py ratings.json
+      - name: Save server scan
+        if: ${{ !cancelled() }}
+        run: sh tools/save.sh "ratings - server scan"
+
       - name: Add series status and next episode (TMDB)
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_KEY }}
         run: python3 tools/tmdb_series_status.py ratings.json status_cache.json
-      - name: Commit if changed
+      - name: Save series status
+        if: ${{ !cancelled() }}
+        run: sh tools/save.sh "ratings - series status"
+
+      - name: Test age-rating generator
+        id: test_age
+        if: ${{ !cancelled() }}   # فشل خطوة الحالة لا يوقف الفئة العمرية
         run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add ratings.json status_cache.json
-          git diff --cached --quiet || (git commit -m "ratings: daily update" && git pull --rebase && git push)
+          python3 tools/tests/test_tmdb_age_rating.py
+          python3 tools/tests/test_keys_and_limits.py
+      - name: Add age rating (TMDB)
+        if: ${{ !cancelled() && steps.test_age.outcome == 'success' }}
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_KEY }}
+        run: python3 tools/tmdb_age_rating.py ratings.json age_cache.json
+      - name: Save age rating
+        if: ${{ !cancelled() }}
+        run: sh tools/save.sh "ratings - age rating"
