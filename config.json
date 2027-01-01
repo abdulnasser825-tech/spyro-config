@@ -17,11 +17,11 @@
   ],
   "supportSel": 0,
   "update": {
-    "versionCode": 139,
-    "versionName": "1.0.139",
+    "versionCode": 146,
+    "versionName": "1.0.146",
     "url": "https://github.com/abdulnasser825-tech/spyro-pro-download/releases/download/latest/SpyroPro.apk",
-    "sha256": "809a47e17ecad19d3e34fc52f8640f36aa533cb93ac1856973e8c3b6fff60694",
-    "notes": "• تشغيل أفضل للأفلام والبث المباشر\n• تحسينات على الواجهة والخط العربي\n• إصلاحات عامة لتجربة أكثر سلاسة\nننصح بالتحديث الآن"
+    "sha256": "91a3b5373b5fd5e35456350a061fc8a0adf794d662cd9a568494dda3b05f223b",
+    "notes": "• سلاسل الأفلام والمسلسلات مجمّعة تحت غلاف واحد\n• موعد الحلقة القادمة في صفحة المسلسل\n• إضافة مواقيت الصلاة\n• تحسينات على التشغيل والواجهة\n• إصلاحات عامة\n• ثيم الشتاء"
   },
-  "usig": "304502206d5b59b3a938aeff38049f4c225f856209c0f8b47e7f5462c52b3db606c8859d022100be7f09f3303802c2a377f9bbce513037da9881267a57fd43ab01b758e4caef4b"
+  "usig": "30460221009a4cf3e057e9f84d7e8614dc56891479567ca941fc1bbeec3a740438263a148b022100ec66fff90886c74f2684c4f9ae32adc336719383b266e62929ebdc8a5052d0ca"
 }
