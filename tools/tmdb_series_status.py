@@ -119,7 +119,7 @@ def update(feed, cache, get_status, now=None, max_calls=MAX_CALLS, delay=0.0):
     return known, calls
 
 
-MAX_FEED_BYTES = 2_000_000  # التطبيق يرفض ما يبلغ 2MB، فيتوقف تحديث الملف كله
+MAX_FEED_BYTES = int(os.environ.get("MAX_FEED_BYTES", "2000000"))  # التطبيق يرفض ما يبلغ 2MB، فيتوقف تحديث الملف كله
 
 
 def fit(feed, limit=MAX_FEED_BYTES):

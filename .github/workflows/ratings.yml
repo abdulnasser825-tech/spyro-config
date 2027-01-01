@@ -4,6 +4,13 @@ on:
   schedule:
     - cron: "30 2 * * *"   # يوميًا 02:30 UTC
   workflow_dispatch:
+    inputs:
+      max_calls:
+        description: "أقصى عمليات بحث في TMDB لفحص السيرفر"
+        default: "10000"
+      scan_minutes:
+        description: "أقصى دقائق لفحص السيرفر"
+        default: "40"
 
 permissions:
   contents: write
@@ -15,7 +22,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4   # يجلب ratings.json الحالي: المولّد يدمج فيه ولا يبدأ من الصفر
       - uses: actions/setup-python@v5
@@ -29,7 +36,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: sh tools/save.sh "ratings - popular"
 
+      - name: Test server scan
+        id: test_scan
+        if: ${{ !cancelled() }}
+        run: python3 tools/tests/test_scan_server.py
+
       - name: Scan my server
+        if: ${{ !cancelled() && steps.test_scan.outcome == 'success' }}
         continue-on-error: true   # تعطّل السيرفر أو حجبه لا يوقف بقية الملف
         env:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
@@ -37,7 +50,10 @@ jobs:
           XTREAM_USER: ${{ secrets.XTREAM_USER }}
           XTREAM_PASS: ${{ secrets.XTREAM_PASS }}
           CATEGORIES: ${{ vars.CATEGORIES }}
-        run: python3 tools/scan_server.py ratings.json
+          MAX_CALLS: ${{ inputs.max_calls || '3000' }}
+          SCAN_MINUTES: ${{ inputs.scan_minutes || '15' }}
+          MAX_BYTES: "7000000"
+        run: python3 tools/scan_server.py ratings_full.json ratings.json
       - name: Save server scan
         if: ${{ !cancelled() }}
         run: sh tools/save.sh "ratings - server scan"
@@ -64,3 +80,38 @@ jobs:
       - name: Save age rating
         if: ${{ !cancelled() }}
         run: sh tools/save.sh "ratings - age rating"
+
+      - name: Add movie collections (TMDB)
+        if: ${{ !cancelled() }}
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_KEY }}
+        run: python3 tools/tmdb_collections.py ratings.json collection_cache.json
+      - name: Save collections
+        if: ${{ !cancelled() }}
+        run: sh tools/save.sh "ratings - collections"
+
+      - name: Add related series groups (Wikidata)
+        id: groups
+        if: ${{ !cancelled() }}
+        continue-on-error: true   # تعطّل Wikidata لا يوقف بقية الملف
+        run: |
+          python3 tools/tests/test_series_groups.py
+          python3 tools/wikidata_series_groups.py ratings.json series_groups_cache.json
+      - name: Save series groups
+        if: ${{ !cancelled() }}
+        run: sh tools/save.sh "ratings - series groups"
+
+      # الملف الكامل: نفس كاش الحالة والعمر، بحد حجم أكبر
+      - name: Enrich full file (TMDB)
+        if: ${{ !cancelled() && hashFiles('ratings_full.json') != '' }}
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_KEY }}
+          MAX_FEED_BYTES: "8000000"
+        run: |
+          python3 tools/tmdb_series_status.py ratings_full.json status_cache.json
+          python3 tools/tmdb_age_rating.py ratings_full.json age_cache.json
+          python3 tools/tmdb_collections.py ratings_full.json collection_cache.json
+          python3 tools/wikidata_series_groups.py ratings_full.json series_groups_cache.json || echo "::warning::series groups skipped"
+      - name: Save full file
+        if: ${{ !cancelled() }}
+        run: sh tools/save.sh "ratings - full"

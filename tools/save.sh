@@ -3,7 +3,7 @@
 set -e
 git config user.name "github-actions"
 git config user.email "github-actions@users.noreply.github.com"
-for f in ratings.json status_cache.json age_cache.json scan_cache.json unmatched.txt; do
+for f in ratings.json ratings_full.json status_cache.json age_cache.json collection_cache.json series_groups_cache.json scan_cache.json unmatched.txt; do
   if [ -f "$f" ]; then git add "$f"; fi
 done
 git diff --cached --quiet && exit 0

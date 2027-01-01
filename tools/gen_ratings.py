@@ -37,7 +37,7 @@ REFRESH_NEW_DAYS = int(os.environ.get("REFRESH_NEW_DAYS", "7"))
 REFRESH_OLD_DAYS = int(os.environ.get("REFRESH_OLD_DAYS", "90"))
 DELAY = float(os.environ.get("DELAY", "0.12"))  # ~8 طلبات/ث، أقل بكثير من سقف TMDB الناعم (~40/ث)
 MAX_TITLES = 6  # التطبيق يقرأ حتى 6
-KEEP = ("e", "a", "nd", "ns", "ne")  # تضيفها سكربتات الحالة والعمر: لا تُمسح إن فشلت خطوتها
+KEEP = ("e", "a", "nd", "ns", "ne", "c", "g")  # تضيفها سكربتات الحالة والعمر: لا تُمسح إن فشلت خطوتها
 TR_PAGES = 30
 TR_MIN_VOTES = 3  # المسلسلات التركية قليلة الأصوات على TMDB
 # مرورات إضافية بلغة العمل الأصلية: الدراما الكورية والأنمي قليلة الأصوات نسبيًا فتسقط تحت MIN_VOTES في المرور العام.

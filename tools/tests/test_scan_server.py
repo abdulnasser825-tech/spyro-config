@@ -107,6 +107,52 @@ class T(unittest.TestCase):
             self.assertEqual(s.app_key(n), "breakingbad", n)
         self.assertEqual(s.app_key("IT - Chapter Two"), "itchaptertwo")
         self.assertEqual(s.app_key("يوم سيئ"), "يومسيئ")
+    def test_full_file_built_from_base_keeps_server_names(self):
+        import json, os, tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            old = os.getcwd(); os.chdir(d)
+            try:
+                base = {"v": 1, "items": [{"t": ["BMF"], "y": 2021, "k": "s", "r": 79, "i": 5, "u": 1}]}
+                json.dump(base, open("ratings.json", "w"))
+                env = {"XTREAM_URL": "http://x", "XTREAM_USER": "u", "XTREAM_PASS": "p"}
+                with mock.patch.dict(os.environ, env), mock.patch.object(s.g, "KEY", "k"), \
+                        mock.patch.object(s, "server_titles", lambda *a: []):
+                    s.main("full.json", "ratings.json")
+                    full = json.load(open("full.json"))
+                    full["items"][0]["t"].append("EN | BMF")
+                    json.dump(full, open("full.json", "w"))
+                    base["items"][0]["r"] = 80
+                    json.dump(base, open("ratings.json", "w"))
+                    s.main("full.json", "ratings.json")
+                item = json.load(open("full.json"))["items"][0]
+                self.assertEqual((item["r"], item["t"]), (80, ["BMF", "EN | BMF"]))
+                base["items"][0]["r"] = 81
+                json.dump(base, open("ratings.json", "w"))
+
+                def down(*a):
+                    raise OSError()
+
+                with mock.patch.dict(os.environ, env), mock.patch.object(s.g, "KEY", "k"), \
+                        mock.patch.object(s, "server_titles", down), self.assertRaises(SystemExit):
+                    s.main("full.json", "ratings.json")
+                self.assertEqual(json.load(open("full.json"))["items"][0]["r"], 81)
+            finally:
+                os.chdir(old)
+
+
+    def test_arabic_prefix_and_part_are_retried_without_them(self):
+        from unittest import mock
+        seen = []
+
+        def once(kind, name, year, by_alias):
+            seen.append(name)
+            return s.g.OK, ({"id": 1} if name == "الاختيار" else None)
+
+        with mock.patch.object(s, "_search_once", once):
+            self.assertEqual(s.search("s", "مسلسل الاختيار ج2", 0, {})[1], {"id": 1})
+        self.assertEqual(seen, ["مسلسل الاختيار ج2", "الاختيار"])
+
 
 if __name__ == "__main__":
     unittest.main()

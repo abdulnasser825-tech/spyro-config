@@ -17,7 +17,9 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_ratings as g
 
-MAX_BYTES = 1_650_000  # يترك متسعًا لحقول الحالة والعمر تحت حد التطبيق 2MB
+# الافتراضي للملف الصغير؛ الملف الكامل يمرّر MAX_BYTES أكبر (حد التطبيق الجديد 8MB، ويُترك متسع للحالة والعمر)
+MAX_BYTES = int(os.environ.get("MAX_BYTES", "1650000"))
+MAX_ITEMS = int(os.environ.get("MAX_ITEMS", "60000"))  # RatingsIndex.MAX_ITEMS في التطبيق
 RETRY_DAYS = 30
 NOISE = (r"(?<!\w)(مترجم[ةه]?|مدبلج[ةه]?|4k|uhd|fhd|hdr|hd|sd|1080p|720p|2160p|multi[- ]?sub|dubbed|subbed|dub|sub|"
          r"dual[- ]audio|bluray|blu-ray|webrip|web-dl|hevc|x26[45]|uncut|remastered)(?!\w)")
@@ -103,10 +105,20 @@ def _alt_titles(path, oid):
 BARE_YEAR = re.compile(r"^(.*\S)\s+((?:19|20)\d\d)$")
 
 
+# وصف يسبق الاسم العربي في قوائم السيرفر وليس من العنوان؛ و«ج2» في آخره
+AR_PREFIX = re.compile(r"^(?:مسلسل|فيلم|برنامج|مسرحي[ةه])\s+")
+AR_PART = re.compile(r"\s+ج\s*\d{1,2}$")
+
+
 def search(kind, name, year, by_alias):
     """يجرّب الاسم كما هو، وإن لم يُطابق وكان ينتهي بسنة عارية («Kimi no Na wa 2016») يجرّبه بلا السنة وبها كسنة.
     الترتيب مقصود: عناوين مثل «Wonder Woman 1984» تحوي السنة في اسمها."""
     st, o = _search_once(kind, name, year, by_alias)
+    # الاسم كما هو أولًا (قد تكون «فيلم» من العنوان)، ثم بلا الوصف. الاسم الأصلي هو ما يُخزَّن فيطابقه التطبيق
+    short = AR_PART.sub("", AR_PREFIX.sub("", name)).strip()
+    if st == g.OK and o is None and short and short != name:
+        name = short
+        st, o = _search_once(kind, name, year, by_alias)
     m = BARE_YEAR.match(name)
     if st == g.OK and o is None and m and not year:
         return _search_once(kind, m.group(1), int(m.group(2)), by_alias)
@@ -158,6 +170,8 @@ def merge(items, names, cache, find, max_calls, today, deadline=None):
             continue
         have.add(k)
         ck = f"{kind}|{k[1]}|{year}"
+        if re.search(r"[\u0600-\u06ff]", raw):
+            ck = "ar2|" + ck  # منطق البحث العربي تغيّر: يُعاد ما فشل بالمنطق القديم
         if ck in cache and today - cache[ck] < RETRY_DAYS:
             missed.append(name)
             continue
@@ -184,7 +198,42 @@ def merge(items, names, cache, find, max_calls, today, deadline=None):
     return added, missed
 
 
-def main(path):
+def merge_base(items, base_items):
+    """يدمج الملف اليومي (الأحدث تقييمًا) في الملف الكامل دون فقد أسماء السيرفر."""
+    ident = lambda i: (i["k"], i.get("i") or i["t"][0])
+    by = {ident(i): i for i in items}
+    for b in base_items:
+        it = by.get(ident(b))
+        if it is None:
+            it = by[ident(b)] = dict(b, t=list(b["t"]))
+            items.append(it)
+            continue
+        for k in ("r", "y", "u"):
+            if b.get(k):
+                it[k] = b[k]
+        for t in b["t"]:
+            if t not in it["t"] and len(it["t"]) < g.MAX_TITLES:
+                it["t"].append(t)
+    return items
+
+
+def sync_full(path, base_path):
+    """يحدّث الملف الكامل من اليومي حتى لو تعطّل السيرفر، كي لا يتجمّد والتطبيق يفضّله."""
+    with open(path, encoding="utf-8") as f:
+        feed = json.load(f)
+    with open(base_path, encoding="utf-8") as f:
+        base_feed = json.load(f)
+    merge_base(feed["items"], base_feed["items"])
+    feed.pop("cs", None)  # يعيد tmdb_collections.py بناءها، ولا تأخذ من مساحة العناصر
+    feed["generated"] = base_feed.get("generated", feed.get("generated"))
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(feed, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(path + ".tmp", path)
+
+
+def main(path, base_path=None):
+    if base_path and os.path.exists(path):
+        sync_full(path, base_path)
     base = os.environ.get("XTREAM_URL", "").strip().rstrip("/")
     user, password = os.environ.get("XTREAM_USER", ""), os.environ.get("XTREAM_PASS", "")
     if not (base and user and password and g.KEY):
@@ -197,7 +246,8 @@ def main(path):
             names += [(kind, n) for n in server_titles(a, c, base, user, password, wanted)]
     except Exception as e:  # لا نطبع الرسالة: قد تحوي الرابط وفيه كلمة السر
         sys.exit(f"تعذّر الاتصال بالسيرفر ({type(e).__name__})")
-    with open(path, encoding="utf-8") as f:
+    src = path if os.path.exists(path) or not base_path else base_path
+    with open(src, encoding="utf-8") as f:
         feed = json.load(f)
     try:
         with open("scan_cache.json", encoding="utf-8") as f:
@@ -211,6 +261,7 @@ def main(path):
                           time.monotonic() + 60 * float(os.environ.get("SCAN_MINUTES", "15")))
     first = {id(i) for i in added}
     items = list({id(i): i for i in added}.values()) + [i for i in feed["items"] if id(i) not in first]
+    items = items[:MAX_ITEMS]
     size = lambda: len(json.dumps(dict(feed, items=items), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     while items and size() > MAX_BYTES:
         items = items[: int(len(items) * 0.97)]
@@ -225,4 +276,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "ratings.json")
+    main(sys.argv[1] if len(sys.argv) > 1 else "ratings.json", sys.argv[2] if len(sys.argv) > 2 else None)
