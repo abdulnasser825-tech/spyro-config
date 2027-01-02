@@ -31,7 +31,7 @@ def query(q):
         except Exception:
             if attempt == 2:
                 raise
-            time.sleep(20 * (attempt + 1))
+            time.sleep(65 * (attempt + 1))
 
 
 def num(v):
@@ -41,6 +41,7 @@ def num(v):
 
 def fetch():
     direct = [[num(r["a"]), num(r["b"])] for r in query(DIRECT)]
+    time.sleep(65)
     shared = [[num(r["a"]), r["g"]["value"]] for r in query(SHARED)]
     return {"direct": direct, "shared": shared}
 
