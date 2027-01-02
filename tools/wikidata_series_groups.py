@@ -9,13 +9,14 @@ python3 wikidata_series_groups.py ratings.json series_groups_cache.json
 """
 import json, os, sys, time, urllib.parse, urllib.request
 
-ENDPOINT = os.environ.get("WIKIDATA_ENDPOINT", "https://query.wikidata.org/sparql")
+ENDPOINT = os.environ.get("WIKIDATA_ENDPOINT", "https://query-next.wikidata.org/sparql")
+BLOCK = {"Queen of Tears", "Urusei Yatsura", "Johnny Bravo", "Cara e Coragem", "Elas por Elas", "Pantanal"}
 MAX_GROUP = 15  # مجموعة أكبر من هذا = امتياز واسع يربط أعمالًا بعيدة
 MIN_PAIRS = int(os.environ.get("MIN_PAIRS", "20"))
 MAX_FEED_BYTES = int(os.environ.get("MAX_FEED_BYTES", "2000000"))
 
 # P4983 معرّف مسلسل TMDB. P155/P156 السابق/اللاحق، P2512 عمل مشتق.
-DIRECT = """SELECT ?a ?b WHERE { ?x wdt:P4983 ?a . ?x wdt:P155|wdt:P156|wdt:P2512 ?y . ?y wdt:P4983 ?b . }"""
+DIRECT = """SELECT ?a ?b WHERE { ?x wdt:P4983 ?a . ?x wdt:P2512 ?y . ?y wdt:P4983 ?b . }"""
 # P8345 الامتياز، P179 جزء من سلسلة
 SHARED = """SELECT ?a ?g WHERE { ?x wdt:P4983 ?a . ?x wdt:P8345|wdt:P179 ?g . }"""
 
@@ -123,6 +124,7 @@ def apply(data, by_id):
         if it.get("k") == "s" and it.get("i") in by_id:
             found.setdefault(by_id[it["i"]], []).append(it)
     found = {g: v for g, v in found.items() if len({it["i"] for it in v}) > 1}
+    found = {g: v for g, v in found.items() if not any((it.get("t") or [""])[0] in BLOCK for it in v)}
     room = MAX_FEED_BYTES - len(dumps(data).encode("utf-8"))
     added = {}
     for g, items in found.items():
